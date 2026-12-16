@@ -31,7 +31,7 @@ public class Chef implements Runnable {
     }
 
     private void prepare(Order order) throws InterruptedException {
-        System.out.printf("Повар %d взял заказ №%d%n", id, order.getId());
+        RestaurantLog.event("Повар %d получил заказ №%d", id, order.getId());
         long waiting = 0;
         long cooking = 0;
         boolean firstDish = true;
@@ -44,6 +44,6 @@ public class Chef implements Runnable {
             cooking += time.durationNanos();
         }
         statistics.recordCompleted(id, waiting, cooking);
-        System.out.printf("Повар %d выполнил заказ №%d%n", id, order.getId());
+        RestaurantLog.event("Повар %d выполнил заказ №%d", id, order.getId());
     }
 }
