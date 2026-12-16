@@ -3,6 +3,7 @@ package restaurant;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -21,7 +22,21 @@ public final class Main {
             Parameters parameters = readParameters(input, System.out);
             System.out.printf("Официантов: %d, поваров: %d.%n",
                     parameters.waiterCount(), parameters.chefCount());
-            System.out.println("Симуляция будет доступна после подключения кухни.");
+            Statistics stats = new Statistics(parameters.chefCount());
+            KitchenEquipment kitchen = new KitchenEquipment(Map.of(
+                    EquipmentType.STOVE, parameters.stoves(),
+                    EquipmentType.OVEN, parameters.ovens()
+            ));
+
+            RunResult result = run(parameters, orders -> {
+                List<Chef> chefs = new ArrayList<>();
+                for (int id = 1; id <= parameters.chefCount(); id++) {
+                    chefs.add(new Chef(id, orders, kitchen, stats));
+                }
+                return chefs;
+            });
+
+            stats.printReport(result.acceptedOrders(), result.elapsedNanos());
         } catch (NoSuchElementException endOfInput) {
             System.out.println("Ввод завершён. Симуляция отменена.");
         }
