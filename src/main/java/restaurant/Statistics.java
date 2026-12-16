@@ -4,6 +4,7 @@ import java.util.Locale;
 
 public class Statistics {
     private final long[] busyNanos;
+    private final int[] ordersByChef;
     private int completed;
     private long totalWaitNanos;
     private long maxWaitNanos;
@@ -13,10 +14,12 @@ public class Statistics {
             throw new IllegalArgumentException("Нужен хотя бы один повар");
         }
         busyNanos = new long[chefCount];
+        ordersByChef = new int[chefCount];
     }
 
     public synchronized void recordCompleted(int chefId, long waitNanos, long cookingNanos) {
         busyNanos[chefId - 1] += cookingNanos;
+        ordersByChef[chefId - 1]++;
         completed++;
         totalWaitNanos += waitNanos;
         maxWaitNanos = Math.max(maxWaitNanos, waitNanos);
@@ -39,12 +42,22 @@ public class Statistics {
     }
 
     public synchronized void printReport(int accepted, long elapsedNanos) {
-        System.out.printf("%nПринято заказов: %d, выполнено: %d%n", accepted, completed);
-        System.out.printf(Locale.ROOT, "Ожидание до начала готовки: среднее %.2f мс, максимум %.2f мс%n",
-                getAverageWaitMs(), getMaxWaitMs());
+        Locale ru = Locale.forLanguageTag("ru-RU");
+        System.out.println("\n=== Итоги работы ресторана ===");
+        System.out.printf(ru, "Продолжительность симуляции: %.2f с%n", elapsedNanos / 1_000_000_000.0);
+        System.out.println("Принято заказов: " + accepted);
+        System.out.println("Выполнено заказов: " + completed);
+        System.out.println("Не выполнено заказов: " + Math.max(0, accepted - completed));
+        System.out.printf(ru, "Среднее ожидание до начала готовки: %.3f с%n", getAverageWaitMs() / 1000);
+        System.out.printf(ru, "Максимальное ожидание: %.3f с%n", getMaxWaitMs() / 1000);
+
+        System.out.printf("%n%7s | %16s | %9s%n", "Повар №", "Готовых заказов", "Загрузка");
+        System.out.println("--------+------------------+----------");
         for (int id = 1; id <= busyNanos.length; id++) {
-            System.out.printf(Locale.ROOT, "Загрузка повара %d: %.2f%%%n", id, getLoadPercent(id, elapsedNanos));
+            System.out.printf(ru, "%7d | %16d | %8.2f%%%n",
+                    id, ordersByChef[id - 1], getLoadPercent(id, elapsedNanos));
         }
+
         System.out.println(accepted == completed
                 ? "Все принятые заказы выполнены."
                 : "Ошибка: число выполненных заказов не совпадает с числом принятых.");
