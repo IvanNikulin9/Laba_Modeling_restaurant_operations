@@ -7,6 +7,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 public final class Waiter implements Runnable {
     private static final Dish[] MENU = Dish.values();
@@ -36,6 +37,7 @@ public final class Waiter implements Runnable {
     @Override
     public void run() {
         ThreadLocalRandom random = ThreadLocalRandom.current();
+        String waiter = Thread.currentThread().getName();
         try {
             while (!intakeClosed.await(
                     random.nextLong(minIntervalMs, (long) maxIntervalMs + 1),
@@ -47,6 +49,12 @@ public final class Waiter implements Runnable {
                 }
 
                 int orderId = nextOrderId.getAndIncrement();
+                String dishNames = dishes.stream()
+                        .map(Dish::getDisplayName)
+                        .collect(Collectors.joining(", "));
+                int freeSlots = orders.remainingCapacity();
+                String queueStatus = freeSlots == 0 ? "Очередь заполнена" : "Свободных мест: " + freeSlots;
+                RestaurantLog.event("%s оформил заказ №%d | %s | %s", waiter, orderId, dishNames, queueStatus);
                 Order order = new Order(orderId, dishes, System.nanoTime());
                 orders.put(order);
                 acceptedOrders.incrementAndGet();

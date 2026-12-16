@@ -19,9 +19,13 @@ public final class Main {
 
     public static void main(String[] args) {
         try (Scanner input = new Scanner(System.in)) {
+            System.out.println("Настройки ресторана (Enter — значение в скобках)");
             Parameters parameters = readParameters(input, System.out);
-            System.out.printf("Официантов: %d, поваров: %d.%n",
-                    parameters.waiterCount(), parameters.chefCount());
+            System.out.printf("%nОфициантов: %d | Поваров: %d | Плит: %d | Духовок: %d%n",
+                    parameters.waiterCount(), parameters.chefCount(), parameters.stoves(), parameters.ovens());
+            System.out.printf("Мест в очереди: %d | Приём заказов: %d с | Интервал: %d–%d мс%n%n",
+                    parameters.queueCapacity(), parameters.openSeconds(),
+                    parameters.minIntervalMs(), parameters.maxIntervalMs());
             Statistics stats = new Statistics(parameters.chefCount());
             KitchenEquipment kitchen = new KitchenEquipment(Map.of(
                     EquipmentType.STOVE, parameters.stoves(),
@@ -95,9 +99,10 @@ public final class Main {
         for (int i = 1; i <= parameters.waiterCount(); i++) {
             Waiter waiter = new Waiter(orders, intakeClosed, nextOrderId, acceptedOrders,
                     parameters.minIntervalMs(), parameters.maxIntervalMs());
-            waiterThreads.add(new Thread(waiter, "waiter-" + i));
+            waiterThreads.add(new Thread(waiter, "Официант " + i));
         }
 
+        RestaurantLog.open();
         long startedAtNanos = System.nanoTime();
         chefThreads.forEach(Thread::start);
         waiterThreads.forEach(Thread::start);
@@ -110,9 +115,11 @@ public final class Main {
         }
 
         intakeClosed.countDown();
+        RestaurantLog.event("Приём заказов закрыт. Завершаем начатые заказы.");
         for (Thread waiter : waiterThreads) {
             interrupted |= finish(waiter::join);
         }
+        RestaurantLog.event("Официанты завершили работу. Передано на кухню: %d", acceptedOrders.get());
         for (int i = 0; i < chefThreads.size(); i++) {
             interrupted |= finish(() -> orders.put(Order.poisonPill()));
         }
@@ -121,6 +128,7 @@ public final class Main {
         }
 
         RunResult result = new RunResult(acceptedOrders.get(), System.nanoTime() - startedAtNanos);
+        RestaurantLog.event("Ресторан закрыт");
         if (interrupted) {
             Thread.currentThread().interrupt();
         }
